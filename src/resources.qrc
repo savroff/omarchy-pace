@@ -1,0 +1,14 @@
+<RCC>
+  <qresource prefix="/">
+    <file>sample.txt</file>
+    <file>i18n/en.json</file>
+    <file>i18n/da.json</file>
+    <file>Main.qml</file>
+    <file>ReaderControls.qml</file>
+    <file>ReaderPanel.qml</file>
+    <file>ActionButton.qml</file>
+    <file>Icon.qml</file>
+    <file>cover.svg</file>
+    <file alias="pace.svg">../pkgbuild/pace.svg</file>
+  </qresource>
+</RCC>

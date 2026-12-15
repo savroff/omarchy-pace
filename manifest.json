@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.savroff.pace",
+  "name": "Pace Reader",
+  "version": "0.1.1",
+  "author": "savroff",
+  "license": "MIT",
+  "description": "See your saved reading progress on the bar and return to your book in Pace. Requires the Pace desktop app.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "plugin/BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Pace Reader",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

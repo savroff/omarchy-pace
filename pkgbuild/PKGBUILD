@@ -1,0 +1,36 @@
+pkgname=pace
+pkgver=0.1.1
+pkgrel=1
+pkgdesc='Read EPUB, text, Markdown and PDF books one word at a time'
+url='https://github.com/savroff/omarchy-pace'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=(
+  'qt6-base>=6.12' 'qt6-declarative>=6.12' 'qt6-wayland' 'qt6-svg'
+  'hicolor-icon-theme' 'xdg-desktop-portal' 'libxml2' 'libzip' 'md4c'
+  'poppler' 'ttf-liberation' 'adwaita-fonts'
+)
+makedepends=('gcc' 'make' 'pkgconf')
+options=('!debug')
+
+# bin/release replaces this block with a pinned release asset and checksum.
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+check() {
+  cd "$startdir/.."
+  ./bin/test
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/pace "$pkgdir/usr/bin/pace"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 pkgbuild/pace.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/pace.svg"
+  install -Dm644 pkgbuild/pace.desktop "$pkgdir/usr/share/applications/pace.desktop"
+}

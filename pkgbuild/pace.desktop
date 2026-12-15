@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Pace
+Name[da]=Pace
+Comment=Read books one word at a time
+Comment[da]=Læs bøger ét ord ad gangen
+Exec=pace %f
+Icon=pace
+Terminal=false
+Categories=Office;Viewer;
+Keywords=Reading;Books;EPUB;Speed;RSVP;Text;PDF;Markdown;
+MimeType=application/epub+zip;text/plain;text/markdown;text/x-markdown;application/pdf;
+StartupWMClass=pace

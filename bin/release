@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Produce a release and a separate recipe for review. Nothing leaves this machine.
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+version=$(jq -er '.version' manifest.json)
+repo=$(jq -er '.upstream.watch.github' pkgbuild/.omarchy/package.json)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+grep -Fxq "pkgver=$version" pkgbuild/PKGBUILD
+grep -Fxq "url='https://github.com/$repo'" pkgbuild/PKGBUILD
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+base="pace-$version"
+out="$root/dist/v$version"
+recipe="$root/dist/omarchy-pkgs/pkgbuilds/pace"
+mkdir -p "$work/assets" "$work/recipe/.omarchy"
+archive="$base.tar.gz"
+
+# Select project files explicitly so books, build output and local state stay private.
+files=(
+  .gitignore LICENSE README.md manifest.json pace.pro
+  bin/{build,install,release,test} docs/{pace.png,release.md,notes.md}
+  pkgbuild/{PKGBUILD,pace.desktop,pace.svg,.omarchy/package.json}
+  plugin/BarWidget.qml plugin/i18n/{da,en}.json
+  src/*.{h,cpp,qml,pri,qrc} src/{cover.svg,sample.txt} src/i18n/{da,en}.json
+  tests/{fixtures.h,pace_tests.cpp,pace_tests.pro}
+)
+for file in "${files[@]}"; do
+  [[ -f $file && ! -L $file ]] || { echo "Invalid source file: $file" >&2; exit 1; }
+done
+desktop-file-validate pkgbuild/pace.desktop
+tar --format=gnu --owner=0 --group=0 --mtime=@0 --mode='u+rwX,go+rX,go-w' \
+    --transform="s,^,$base/," -cf - "${files[@]}" | gzip -n > "$work/assets/$archive"
+hash=$(sha256sum "$work/assets/$archive" | cut -d' ' -f1)
+
+# In the upstream repository the recipe is independent of the app checkout.
+{
+  sed '/^# bin\/release/,$d' pkgbuild/PKGBUILD
+  echo 'source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")'
+  printf "sha256sums=('%s')\n" "$hash"
+  echo
+  sed -n '/^build() /,$p' pkgbuild/PKGBUILD | sed 's|cd "\$startdir/\.\."|cd "$srcdir/$pkgname-$pkgver"|'
+} > "$work/recipe/PKGBUILD"
+cp pkgbuild/.omarchy/package.json "$work/recipe/.omarchy/"
+
+# Preload the exact source asset. makepkg still verifies its hash and builds
+# it in a clean directory, with no network fetch or reliance on local objects.
+(
+  cd "$work/recipe"
+  export SRCDEST="$work/assets" PKGDEST="$work/assets" BUILDDIR="$work"
+  makepkg --nosign --check
+)
+source_tree="$work/pace/src/$base"
+omarchy plugin validate "$source_tree"
+# Quickshell maps its shell directory to the 'qs' import namespace at runtime.
+ln -s "${OMARCHY_PATH:-/usr/share/omarchy}/shell" "$work/qs"
+"$(qmake6 -query QT_INSTALL_BINS)/qmllint" -I "$work" --max-warnings 0 "$source_tree/plugin/BarWidget.qml"
+
+(
+  cd "$work/assets"
+  packages=(pace-*.pkg.tar.zst)
+  [[ ${#packages[@]} == 1 && -f ${packages[0]} ]]
+  bsdtar -xf "${packages[0]}" -C "$work" usr/
+  desktop-file-validate "$work/usr/share/applications/pace.desktop"
+  test -s "$work/usr/share/icons/hicolor/scalable/apps/pace.svg"
+  test -s "$work/usr/share/licenses/pace/LICENSE"
+  QT_QPA_PLATFORMTHEME=generic QT_QPA_PLATFORM=offscreen "$work/usr/bin/pace" --version | grep -Fx "pace $version"
+  sha256sum "${packages[0]}" "$archive" > SHA256SUMS
+  sha256sum --check SHA256SUMS
+)
+mkdir -p "$out" "$recipe/.omarchy"
+cp "$work/assets/"{*.pkg.tar.zst,*.tar.gz,SHA256SUMS} "$out/"
+cp "$work/recipe/PKGBUILD" "$recipe/"
+cp "$work/recipe/.omarchy/package.json" "$recipe/.omarchy/"
+printf 'Release files in %s\nOmarchy recipe in %s\n' "$out" "$recipe"
